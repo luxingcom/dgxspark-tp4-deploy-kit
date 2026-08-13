@@ -1,0 +1,4 @@
+# 部署后校验期望 MD5（两处关键二进制）
+# 用法：md5sum -c expected-md5s.txt
+b7784b49885659c27765e648884e4edd  nccl-ringonly/libnccl.so.2.30.7
+ce43c688c5164ac7efd5105c94fdab77  lib/libncclpin.so

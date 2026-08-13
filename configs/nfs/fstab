@@ -1,0 +1,3 @@
+/dev/disk/by-uuid/47fe7f83-d099-41bf-8e9b-b91bf43b10e5 / ext4 errors=remount-ro 0 1
+/dev/disk/by-uuid/24A8-616A /boot/efi vfat defaults 0 1
+/swap.img none swap sw 0 0

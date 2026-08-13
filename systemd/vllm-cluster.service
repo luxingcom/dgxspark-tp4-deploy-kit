@@ -1,0 +1,23 @@
+[Unit]
+Description=DGX TP2 vLLM Cluster orchestration (head+worker, head-first)
+Documentation=file:///opt/aicad-prod/scripts/start_v026r_cluster.sh
+After=docker.service network-online.target nvidia-persistenced.service
+Wants=network-online.target
+
+StartLimitBurst=3
+StartLimitIntervalSec=300
+
+[Service]
+Type=oneshot
+User=liuxiaoya
+EnvironmentFile=/opt/aicad-prod/secrets/vllm.env
+ExecStart=/opt/aicad-prod/scripts/start_v026r_cluster.sh
+RemainAfterExit=yes
+TimeoutStartSec=1500
+# 失败重试: 最多 2 次 (每次间隔 60s), 超过则停止等待人工 (避免反复重建 TP)
+Restart=on-failure
+RestartSec=60
+
+
+[Install]
+WantedBy=multi-user.target

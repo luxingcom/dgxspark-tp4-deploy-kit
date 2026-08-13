@@ -1,0 +1,25 @@
+# =============================================================================
+# .gitignore — DGX Spark 四机 TP4 部署发布包
+# 忽略凭据与产物，但保留 .env.example 与 secrets/secrets-README.md
+# =============================================================================
+
+# 真实环境变量文件（模板 .env.example 除外，见下）
+.env
+.env.local
+secrets/*.env
+
+# 备份/临时文件
+*.bak
+*.bak-*
+*~
+
+# 验证解包目录
+_verify_extract/
+
+# 打包产物
+*.tar.gz
+*.tgz
+
+# 保留项说明（勿忽略）：
+#   .env.example               → 模板，需保留
+#   secrets/secrets-README.md  → 密钥自建命令模板，需保留

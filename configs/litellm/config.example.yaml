@@ -1,0 +1,53 @@
+# =============================================================================
+# litellm-proxy 配置示例（消毒版）
+# 说明：本文件为模板，所有密钥均以环境变量注入，不含任何明文密钥。
+#   部署时：复制为 /home/<USER>/litellm/config.yaml，并按需替换占位符。
+#   必填环境变量：
+#     - VLLM_API_KEY          vLLM 上游鉴权 key（与四机 /opt/aicad-prod/secrets/vllm.env 一致）
+#     - LITELLM_MASTER_KEY    网关客户端 master key（本文件下方占位符处）
+# =============================================================================
+
+model_list:
+  - model_name: local-v4-flash
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-flash-0731
+      api_base: http://<HEAD_IP>:8001/v1
+      api_key: os.environ/VLLM_API_KEY
+  - model_name: deepseek-v4-flash
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-flash-0731
+      api_base: http://<HEAD_IP>:8001/v1
+      api_key: os.environ/VLLM_API_KEY
+  - model_name: dspark-prob
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-flash-0731
+      api_base: http://<HEAD_IP>:8001/v1
+      api_key: os.environ/VLLM_API_KEY
+      temperature: 0.7
+  - model_name: dspark-greedy
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-flash-0731
+      api_base: http://<HEAD_IP>:8001/v1
+      api_key: os.environ/VLLM_API_KEY
+      temperature: 0.1
+  - model_name: local-embedding
+    litellm_params:
+      model: hosted_vllm/Qwen3-Embedding-0.6B
+      api_base: http://<EMBED_IP>:8022/v1
+      api_key: os.environ/VLLM_API_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  default_max_parallel_requests: 12
+  allowed_fails: 2
+  cooldown_time: 30
+  num_retries: 2
+  retry_after: 0.5
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
+  num_retries: 2
+  request_timeout: 120

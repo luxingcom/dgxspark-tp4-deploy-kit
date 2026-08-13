@@ -1,0 +1,85 @@
+# =============================================================================
+# AICAD v1.7 Prometheus scrape config (devops-8 2026-07-14) + vLLM/GPU 扩展
+# =============================================================================
+# 2026-08-01 扩展：DGX Spark 集群可观测性
+#   - vllm      : head 节点 (192.168.5.60:8000/metrics, vLLM 内置 Prometheus 格式)
+#   - node-58/60: node-exporter (9100, 主机指标)
+#   - dcgm-58/60: DCGM exporter (9400, GB10 GPU 指标)
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+rule_files:
+  - "alert_rules.yml"
+
+scrape_configs:
+  # 1. vLLM 推理服务 (head 节点 192.168.5.60, TP=2 集群)
+  - job_name: vllm
+    metrics_path: /metrics
+    scheme: http
+    static_configs:
+      - targets: [192.168.5.60:8001]
+        labels:
+          service: vllm-dspark
+          node: head-60
+    scrape_interval: 5s
+    scrape_timeout: 5s
+
+  # 2. 节点主机指标 (node-exporter)
+  - job_name: node-58
+    static_configs:
+      - targets: ['192.168.5.58:9100']
+        labels:
+          node: dgxspark02-58
+  - job_name: node-60
+    static_configs:
+      - targets: [192.168.5.60:9100]
+        labels:
+          node: dgxspark01-60
+
+  # 3. GPU 指标 (DCGM exporter)
+  - job_name: dcgm-58
+    static_configs:
+      - targets: ['192.168.5.58:9400']
+        labels:
+          node: dgxspark02-58
+  - job_name: dcgm-60
+    static_configs:
+      - targets: [192.168.5.60:9400]
+        labels:
+          node: dgxspark01-60
+
+  # 4. Prometheus self-monitoring
+  - job_name: cad-prometheus-self
+    static_configs:
+      - targets: [localhost:9090]
+
+  # 5. PostgreSQL (postgres_exporter, optional)
+  - job_name: cad-postgres
+    static_configs:
+      - targets: [postgres-exporter:9187]
+
+  # 6. Redis (redis_exporter, optional)
+  - job_name: cad-redis
+    static_configs:
+      - targets: [redis-exporter:9121]
+
+  # 7. Grafana self-monitoring
+  - job_name: cad-grafana
+    static_configs:
+      - targets: [grafana:3000]
+
+  # 8. AICAD v18 backend (宿主机 systemd 进程, host.docker.internal 桥接, P0-6 2026-08-06)
+  - job_name: aicad-v18
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['host.docker.internal:50050']
+        labels:
+          service: v18-server
+          node: dgxspark02-58

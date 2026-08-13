@@ -1,0 +1,23 @@
+[Unit]
+Description=TP4 vLLM worker (rank 1) with self-heal
+Documentation=file:///opt/aicad-prod/scripts/start_tp4_worker.sh
+After=remote-fs.target network-online.target docker.service
+Wants=network-online.target remote-fs.target
+StartLimitIntervalSec=1800
+StartLimitBurst=20
+
+[Service]
+User=liuxiaoya
+EnvironmentFile=/opt/aicad-prod/secrets/vllm.env
+Type=simple
+Environment=HOME=/home/liuxiaoya
+Environment=NODE_RANK=1
+Environment=VLLM_HOST_IP=192.168.5.187
+# NCCL_IB_HCA 由 start_tp4_worker.sh 统一注入（4 口），此处移除死配置 fix-20260813
+ExecStart=/opt/aicad-prod/scripts/monitor_tp4_worker.sh
+Restart=always
+RestartSec=15
+TimeoutStartSec=1500
+
+[Install]
+WantedBy=multi-user.target

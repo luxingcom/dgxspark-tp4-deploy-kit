@@ -1,0 +1,99 @@
+diff --git a/src/transport.cc b/src/transport.cc
+index 9151255..e3ea69f 100644
+--- a/src/transport.cc
++++ b/src/transport.cc
+@@ -46,11 +46,20 @@ ncclResult_t ncclTransportP2pConnect(struct ncclComm* comm, int channelId, int n
+   TRACE(NCCL_INIT, "nsend %d nrecv %d", nsend, nrecv);
+   struct ncclChannel* channel = &comm->channels[channelId];
+   uint64_t mask = 1ULL << channel->id;
++  int ringPrev = channel->ring.prev;
++  int ringNext = channel->ring.next;
+   for (int i = 0; i < nrecv; i++) {
+     int peer = peerRecv[i];
+     if (peer == -1 || peer >= comm->nRanks || peer == comm->rank || channel->peers[peer]->recv[connIndex].connected) {
+       continue;
+     }
++    // RING-ONLY PATCH: skip inter-node peers that are not ring-adjacent (prev/next).
++    // On a switchless ring, non-adjacent pairs have no direct L2 link and QP setup
++    // would fail with ibv_modify_qp 110. Intra-node (same hostHash) peers are kept.
++    if (comm->peerInfo[peer].hostHash != comm->peerInfo[comm->rank].hostHash &&
++        peer != ringPrev && peer != ringNext) {
++      continue;
++    }
+     comm->connectRecv[peer] |= mask;
+   }
+   for (int i = 0; i < nsend; i++) {
+@@ -58,6 +67,11 @@ ncclResult_t ncclTransportP2pConnect(struct ncclComm* comm, int channelId, int n
+     if (peer == -1 || peer >= comm->nRanks || peer == comm->rank || channel->peers[peer]->send[connIndex].connected) {
+       continue;
+     }
++    // RING-ONLY PATCH: skip inter-node peers that are not ring-adjacent (prev/next).
++    if (comm->peerInfo[peer].hostHash != comm->peerInfo[comm->rank].hostHash &&
++        peer != ringPrev && peer != ringNext) {
++      continue;
++    }
+     comm->connectSend[peer] |= mask;
+   }
+   return ncclSuccess;
+diff --git a/src/transport/net.cc b/src/transport/net.cc
+index 03bb35d..8fd78ea 100644
+--- a/src/transport/net.cc
++++ b/src/transport/net.cc
+@@ -292,6 +292,41 @@ static inline int getHandleForAddressRangeFlags(ncclTopoGdrMode useGdr) {
+   return flags;
+ }
+ 
++/* RING-ONLY PATCH v2: override local net dev for a given peer rank via NCCL_IB_PEER_HCA.
++ * Format: "peerRank=devName;peerRank=devName;..." e.g. "2=rocep1s0f1;3=rocep1s0f0"
++ * Only meaningful for switchless ring topologies where each peer must use the
++ * local NIC physically cabled to that peer. */
++static ncclResult_t ncclIbPeerHcaOverride(struct ncclComm* comm, int peerRank, int* netDev) {
++  const char* map = getenv("NCCL_IB_PEER_HCA");
++  if (map == NULL || map[0] == '\0') return ncclSuccess;
++  char buf[2048];
++  strncpy(buf, map, sizeof(buf) - 1);
++  buf[sizeof(buf) - 1] = '\0';
++  char* save = NULL;
++  for (char* tok = strtok_r(buf, ";", &save); tok != NULL; tok = strtok_r(NULL, ";", &save)) {
++    char* eq = strchr(tok, '=');
++    if (eq == NULL) continue;
++    int peer = atoi(tok);
++    *eq = '\0';
++    const char* name = eq + 1;
++    if (peer != peerRank) continue;
++    int ndevs;
++    NCCLCHECK(comm->ncclNet->devices(&ndevs));
++    for (int d = 0; d < ndevs; d++) {
++      ncclNetProperties_t props;
++      NCCLCHECK(comm->ncclNet->getProperties(d, &props));
++      if (props.name && strcmp(props.name, name) == 0) {
++        INFO(NCCL_INIT | NCCL_NET, "RING-ONLY: peer %d -> net dev %d (%s), was %d", peerRank, d, name, *netDev);
++        *netDev = d;
++        return ncclSuccess;
++      }
++    }
++    WARN("RING-ONLY: NCCL_IB_PEER_HCA dev '%s' for peer %d not found; fallback dev %d", name, peerRank, *netDev);
++    return ncclSuccess;
++  }
++  return ncclSuccess;
++}
++
+ /* Determine if we will use this transport for this peer and return connect
+  * information for this peer */
+ static ncclResult_t sendSetup(struct ncclComm* comm, struct ncclTopoGraph* graph, struct ncclPeerInfo* myInfo,
+@@ -308,6 +343,7 @@ static ncclResult_t sendSetup(struct ncclComm* comm, struct ncclTopoGraph* graph
+   int proxyRank;
+   int64_t netId;
+   NCCLCHECK(ncclTopoGetNetDev(comm, myInfo->rank, graph, channelId, peerInfo->rank, &netId, &req.netDev, &proxyRank));
++  if (peerInfo->hostHash != myInfo->hostHash) NCCLCHECK(ncclIbPeerHcaOverride(comm, peerInfo->rank, &req.netDev));
+   NCCLCHECK(ncclTopoCheckGdr(comm->topo, myInfo->rank, netId, 1, &req.useGdr));
+   send->conn.flags |= req.useGdr ? NCCL_DIRECT_NIC : 0;
+   if (!req.useGdr && connIndex == 0) comm->useGdr = 0;
+@@ -357,6 +393,7 @@ static ncclResult_t recvSetup(struct ncclComm* comm, struct ncclTopoGraph* graph
+   int64_t netId;
+   NCCLCHECK(ncclTopoGetNetDev(comm, myInfo->rank, graph, channelId, /*peerRank=*/myInfo->rank, &netId, &req.netDev,
+                               &proxyRank));
++  if (peerInfo->hostHash != myInfo->hostHash) NCCLCHECK(ncclIbPeerHcaOverride(comm, peerInfo->rank, &req.netDev));
+   NCCLCHECK(ncclTopoCheckGdr(comm->topo, myInfo->rank, netId, 0, &req.useGdr));
+   recv->conn.flags |= req.useGdr ? NCCL_DIRECT_NIC : 0;
+   if (!req.useGdr && connIndex == 0) comm->useGdr = 0;

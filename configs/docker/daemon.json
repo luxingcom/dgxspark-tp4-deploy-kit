@@ -1,0 +1,17 @@
+{
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://dockerproxy.net",
+    "https://docker.1panel.live"
+  ],
+  "insecure-registries": [
+    "192.168.5.58:5000",
+    "192.168.5.187:5000"
+  ],
+  "runtimes": {
+    "nvidia": {
+      "path": "nvidia-container-runtime",
+      "args": []
+    }
+  }
+}

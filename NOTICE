@@ -1,0 +1,73 @@
+# NOTICE — 第三方组件归属声明
+
+本文档声明本仓库（dgxspark-tp4-deploy-kit）包含或引用的上游开源项目及其许可与来源，
+用于满足 Apache License 2.0 第 4(d) 条及相关上游许可证的归属义务。
+
+本仓库自身代码（`scripts/`、`docs/`、`configs/`、`systemd/`、`verify/`、`secrets/`、
+`lib/` 中的自研 shim 及其它自研脚本）按 Apache License 2.0 发布，全文见根目录 `LICENSE`。
+
+以下逐项列出第三方组件。完整许可证文本见 `THIRD_PARTY_LICENSES/` 目录。
+
+---
+
+## 1. NVIDIA NCCL
+
+- **许可证**：BSD-3-Clause（部分文件随上游保留原始 BSD 许可；详见 `nccl-ringonly/src/LICENSE.txt`）
+- **上游链接**：https://github.com/NVIDIA/nccl
+- **本仓库中位置**：
+  - `nccl-ringonly/src/`（NCCL v2.30.7 源码，含版权头）
+  - `nccl-ringonly/nccl-ringonly-v2.30.7-patch.diff`（ring-only 补丁，为其衍生作品）
+  - `nccl-ringonly/libnccl.so.2.30.7`（基于该源码构建的产物）
+- **说明**：ring-only 补丁是对 NCCL 上游源码的衍生修改，须保留 NCCL 原始版权头与许可。
+
+---
+
+## 2. vLLM
+
+- **许可证**：Apache-2.0
+- **上游链接**：https://github.com/vllm-project/vllm
+- **本仓库中位置**：部署脚本引用的推理镜像基于 vLLM（`scripts/start_tp4_*.sh` 中的 `vllm serve` 启动参数、镜像引用）。
+
+---
+
+## 3. anemll / dspark-vllm-gx10 镜像
+
+- **许可证**：Apache-2.0（基于 vLLM）
+- **上游链接**：ghcr.io/anemll/dspark-vllm-gx10（项目主页 https://github.com/anemll）
+- **本仓库中位置**：`scripts/start_tp4_head.sh`、`scripts/start_tp4_worker.sh`、`scripts/start_embed_8022.sh` 等引用的容器镜像 `ghcr.io/anemll/dspark-vllm-gx10`（及 registry 镜像 tag）。
+
+---
+
+## 4. litellm（BerriAI）
+
+- **许可证**：MIT
+- **上游链接**：https://github.com/BerriAI/litellm
+- **本仓库中位置**：`configs/litellm/config.example.yaml`（litellm-proxy 网关配置模板，消毒版）。
+
+---
+
+## 5. Prometheus
+
+- **许可证**：Apache-2.0
+- **上游链接**：https://github.com/prometheus/prometheus
+- **本仓库中位置**：`configs/monitoring/prometheus.yml`（监控抓取配置示例）。
+
+---
+
+## 6. Docker Registry（distribution）
+
+- **许可证**：Apache-2.0
+- **上游链接**：https://github.com/distribution/distribution
+- **本仓库中位置**：`configs/registry/setup-registry.sh`（私有镜像仓库建仓脚本，引用 `registry:2` 官方镜像）。
+
+---
+
+## 不列入本清单的项
+
+- **Grafana**：仓库未打包其 dashboard JSON 文件（`scripts/restore_grafana_dashboards.sh` 仅引用部署者备份目录中的 JSON），故不列。
+- **Linux 内核 / iproute2 / systemd 等系统工具**：仅为部署命令引用（如 `ip link`、`systemctl`、`iptables`），本仓库不打包、不分发其代码，故不列。
+- **模型权重**：不属于代码组件，且本仓库不含任何权重文件。
+
+---
+
+> 若在本仓库基础上二次分发/重建，请务必逐项核对上述上游许可证义务，并随包附带 `LICENSE`、`NOTICE` 与 `THIRD_PARTY_LICENSES/` 对应文本。

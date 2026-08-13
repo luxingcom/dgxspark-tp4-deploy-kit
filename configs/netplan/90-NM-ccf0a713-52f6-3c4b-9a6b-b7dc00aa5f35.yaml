@@ -1,0 +1,26 @@
+network:
+  version: 2
+  ethernets:
+    NM-ccf0a713-52f6-3c4b-9a6b-b7dc00aa5f35:
+      renderer: NetworkManager
+      match:
+        name: "enP7s7"
+      addresses:
+      - "192.168.5.186/24"
+      nameservers:
+        addresses:
+        - 192.168.5.1
+      dhcp6: true
+      wakeonlan: true
+      networkmanager:
+        uuid: "ccf0a713-52f6-3c4b-9a6b-b7dc00aa5f35"
+        name: "有线连接 1"
+        passthrough:
+          connection.autoconnect-priority: "-999"
+          connection.timestamp: "1786169025"
+          ethernet._: ""
+          ipv4.address1: "192.168.5.186/24,192.168.5.1"
+          ipv4.method: "manual"
+          ipv6.addr-gen-mode: "default"
+          ipv6.ip6-privacy: "-1"
+          proxy._: ""
